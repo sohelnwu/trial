@@ -9,15 +9,15 @@
     "unwrap it"
   ],
   "inactive_keywords": [
-    "expired",
-    "ended",
-    "unavailable",
-    "not available",
-    "no longer",
-    "sold out",
     "come back later",
+    "ended",
+    "expired",
+    "no longer",
+    "not available",
     "not supported",
-    "region"
+    "region",
+    "sold out",
+    "unavailable"
   ],
   "error_alert_every_hours": 6,
   "errors_before_alert": 3
