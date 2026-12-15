@@ -2,8 +2,14 @@
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
       "status": "active",
-      "hash": "6220f3c8960f84eb",
-      "checked": 1797375075
+      "checked": 1797375075,
+      "active_since": 1797355260,
+      "history": [
+        {
+          "start": 1797355260,
+          "end": null
+        }
+      ]
     }
   },
   "chat_id": "5678881532",
