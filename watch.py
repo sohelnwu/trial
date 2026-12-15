@@ -96,12 +96,14 @@ def main():
                 prev = state["pages"].get(url, {})
                 snippet = text[:300] or "(খালি পেজ)"
 
-                if not prev:
-                    send(state, f"👀 Watcher চালু হয়েছে।\nস্ট্যাটাস: {status}\nপেজে লেখা:\n{snippet}\n\n{url}")
-                elif status == "active" and prev.get("status") != "active":
-                    send(state, f"🎁 AHEALTH gift OFFER ACTIVE! এখন খোলো:\n{url}")
-                elif digest != prev.get("hash"):
-                    send(state, f"🔄 পেজ বদলেছে (স্ট্যাটাস: {status})\n{snippet}\n\n{url}")
+                if not state.get("greeted"):
+                    if send(state, f"👀 Watcher চালু হয়েছে! প্রতি ৫ মিনিটে চেক করবে।\nএখনকার স্ট্যাটাস: {status}\n\n{snippet}\n\n{url}"):
+                        state["greeted"] = True
+                elif status != prev.get("status"):
+                    if status == "active":
+                        send(state, f"🎁 AHEALTH gift OFFER ACTIVE! এখন খোলো:\n{url}")
+                    else:
+                        send(state, f"🔴 অফারের অবস্থা বদলেছে: {prev.get('status')} → {status}\n{snippet}\n\n{url}")
 
                 state["pages"][url] = {"status": status, "hash": digest, "checked": now}
                 results[url] = {"status": status, "text": snippet}

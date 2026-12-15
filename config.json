@@ -2,8 +2,23 @@
   "urls": [
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716"
   ],
-  "active_keywords": ["tap to claim", "claim", "unwrap", "open gift", "sent you"],
-  "inactive_keywords": ["expired", "ended", "unavailable", "not available", "no longer", "sold out", "come back later", "not supported", "region"],
+  "active_keywords": [
+    "tap a box",
+    "pick a gift",
+    "tap to claim",
+    "unwrap it"
+  ],
+  "inactive_keywords": [
+    "expired",
+    "ended",
+    "unavailable",
+    "not available",
+    "no longer",
+    "sold out",
+    "come back later",
+    "not supported",
+    "region"
+  ],
   "error_alert_every_hours": 6,
   "errors_before_alert": 3
 }
