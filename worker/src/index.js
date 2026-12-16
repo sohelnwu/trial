@@ -146,7 +146,7 @@ async function handleUpdate(env, upd) {
 async function tick(env, scheduledTime) {
   const now = Math.floor(scheduledTime / 1000);
   const minute = new Date(scheduledTime).getUTCMinutes();
-  if (minute % 5 === 0) await dispatch(env);
+  if (minute % 2 === 0) await dispatch(env); // every 2 minutes
 
   const state = await readState(env);
   // make sure the owner (first chat the old watcher learned) is subscribed
