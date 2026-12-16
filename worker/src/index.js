@@ -100,6 +100,23 @@ async function readState(env) {
   if (!r.ok) throw new Error("GitHub state read failed: " + r.status);
   return r.json();
 }
+// Direct check of AHEALTH's API (start.block null = open). Returns null if unreachable.
+async function directStatus(env, url) {
+  try {
+    const giftId = url.replace(/\/$/, "").split("/").pop();
+    let hint = await env.KV.get("device_hint");
+    if (!hint) { hint = "dh_" + crypto.randomUUID(); await env.KV.put("device_hint", hint); }
+    const r = await fetch(`https://prod-api-tiger.moneywalk.money/gift-unwraps/web-gifts?giftId=${giftId}&deviceHint=${hint}`, {
+      headers: { Accept: "application/json", Origin: "https://webview.ahealth.app", Referer: url,
+        "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148" },
+    });
+    if (!r.ok) return null;
+    const d = await r.json();
+    if (!d || !("start" in d)) return null;
+    return d.start && d.start.block ? "inactive" : "active";
+  } catch (e) { return null; }
+}
+
 async function dispatch(env) {
   const r = await gh(env, `/actions/workflows/${WORKFLOW}/dispatches`, { method: "POST", body: JSON.stringify({ ref: "main" }) });
   return r.status; // 204 = ok
@@ -157,7 +174,15 @@ async function tick(env, scheduledTime) {
   const last = JSON.parse((await env.KV.get("last")) || "{}");
   const next = {};
   for (const [url, pg] of Object.entries(state.pages || {})) {
-    next[url] = { status: pg.status, active_since: pg.active_since || null };
+    const direct = await directStatus(env, url); // every minute, no GitHub delay
+    if (direct && direct !== pg.status) {
+      pg.status = direct;
+      if (direct === "active") pg.active_since = (last[url] && last[url].status === "active" && last[url].active_since) || now;
+      else pg.inactive_since = now;
+    } else if (direct === "active" && last[url]?.status === "active" && last[url].active_since) {
+      pg.active_since = last[url].active_since;
+    }
+    next[url] = { status: pg.status, active_since: pg.active_since || null, via: direct ? "api" : "github" };
     const prev = last[url];
     if (prev && prev.status !== pg.status) {
       if (pg.status === "active") await broadcast(env, activeMsg(url, pg, now));
