@@ -2,7 +2,7 @@
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
       "status": "active",
-      "checked": 1797428435,
+      "checked": 1797428760,
       "active_since": 1797393933,
       "history": [
         {
@@ -18,19 +18,23 @@
           "end": 1797428435
         }
       ],
-      "checks": 148,
+      "checks": 149,
       "details": {
-        "gifts": [],
-        "people": null,
-        "sender": null,
-        "latest": null,
+        "gifts": [
+          "Amazon $5",
+          "Walmart $5",
+          "PayPal $5"
+        ],
+        "people": "200,000",
+        "sender": "ckf",
+        "latest": "dev70 → Walmart $5",
         "rating": "4.6★ (30K+ রিভিউ)"
       },
       "inactive_since": 1797393639
     }
   },
   "chat_id": "5678881532",
-  "errors": 1,
+  "errors": 0,
   "last_error_alert": 0,
   "greeted": true,
   "update_offset": 404992417,
