@@ -2,7 +2,7 @@
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
       "status": "inactive",
-      "checked": 1797463836,
+      "checked": 1797464080,
       "active_since": null,
       "history": [
         {
@@ -22,16 +22,16 @@
           "end": 1797456367
         }
       ],
-      "checks": 266,
+      "checks": 267,
       "details": {
+        "block": "paused",
+        "people": "200,000",
+        "latest": "lisa611 → Walmart",
         "gifts": [
           "Amazon $5",
           "Walmart $5",
           "PayPal $5"
         ],
-        "people": "200,000",
-        "sender": "ckf",
-        "latest": "devidrunner → Walmart $5",
         "rating": "4.6★ (30K+ রিভিউ)"
       },
       "inactive_since": 1797456367
@@ -42,5 +42,6 @@
   "last_error_alert": 0,
   "greeted": true,
   "update_offset": 404992417,
-  "greeted_v2": true
+  "greeted_v2": true,
+  "device_hint": "dh_3fec9f62-7b09-48a8-b1bd-463cdd4f934f"
 }
