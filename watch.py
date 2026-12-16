@@ -73,7 +73,7 @@ def tg(method, params):
 
 def read_updates(state):
     """Learn chat id and collect /status commands sent since last run."""
-    if not TOKEN:
+    if not TOKEN or not CONFIG.get("telegram_from_actions", True):
         return []
     params = {"limit": 100, "timeout": 0}
     if state.get("update_offset"):
@@ -95,6 +95,9 @@ def read_updates(state):
 
 
 def send(state, text):
+    if not CONFIG.get("telegram_from_actions", True):
+        print("Telegram sending is handled by the Cloudflare Worker. Message:\n" + text)
+        return True
     chat = os.environ.get("CHAT_ID", "").strip() or state.get("chat_id")
     if not TOKEN or not chat:
         print("Telegram not ready. Message:\n" + text)

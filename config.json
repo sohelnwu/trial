@@ -20,5 +20,6 @@
     "unavailable"
   ],
   "error_alert_every_hours": 6,
-  "errors_before_alert": 3
+  "errors_before_alert": 3,
+  "telegram_from_actions": true
 }
