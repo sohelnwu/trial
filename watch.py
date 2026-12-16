@@ -117,6 +117,28 @@ def page_text(browser, url):
         page.close()
 
 
+API = "https://prod-api-tiger.moneywalk.money/gift-unwraps/web-gifts"
+
+
+def api_check(state, url):
+    """Ask AHEALTH's own API. start.block == null -> gifts open; "paused" etc -> closed."""
+    gift_id = url.rstrip("/").split("/")[-1]
+    hint = state.setdefault("device_hint", "dh_" + __import__("uuid").uuid4().__str__())
+    q = urllib.parse.urlencode({"giftId": gift_id, "deviceHint": hint})
+    req = urllib.request.Request(f"{API}?{q}", headers={
+        "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148",
+        "Accept": "application/json", "Origin": "https://webview.ahealth.app", "Referer": url})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        data = json.loads(r.read().decode())
+    block = (data.get("start") or {}).get("block")
+    status = "inactive" if block else "active"
+    tick = (data.get("ticker") or [{}])[0]
+    det = {"block": block, "people": f"{data.get('socialProof'):,}" if data.get("socialProof") else None,
+           "latest": f"{tick.get('name')} → {str(tick.get('brand', '')).title()}" if tick.get("name") else None}
+    text = f"API: start.block={block!r}, socialProof={data.get('socialProof')}"
+    return status, det, text
+
+
 def classify(text):
     low = text.lower()
     if any(k in low for k in CONFIG["inactive_keywords"]):
@@ -228,14 +250,30 @@ def main():
         commands = []
 
     results, had_error = {}, False
-    with sync_playwright() as p:
-        browser = p.chromium.launch()
+    pw = {"p": None, "b": None}
+
+    def get_browser():
+        if not pw["b"]:
+            import subprocess, sys
+            subprocess.run([sys.executable, "-m", "playwright", "install", "--with-deps", "chromium"], check=False)
+            pw["p"] = sync_playwright().start()
+            pw["b"] = pw["p"].chromium.launch()
+        return pw["b"]
+
+    if True:
         for url in CONFIG["urls"]:
             pg = state["pages"].setdefault(url, {})
             try:
-                text = page_text(browser, url)
-                status = classify(text)
-                det = parse_details(text)
+                try:
+                    status, det, text = api_check(state, url)
+                    old = pg.get("details") or {}
+                    det.setdefault("gifts", old.get("gifts"))
+                    det.setdefault("rating", old.get("rating"))
+                except Exception as api_err:
+                    print("API check failed, using page:", api_err)
+                    text = page_text(get_browser(), url)
+                    status = classify(text)
+                    det = parse_details(text)
                 prev = pg.get("status")
                 pg["checks"] = pg.get("checks", 0) + 1
                 pg["checked"] = now
@@ -263,7 +301,8 @@ def main():
             except Exception as e:
                 had_error = True
                 results[url] = {"status": "error", "error": str(e)[:200]}
-        browser.close()
+        if pw["b"]:
+            pw["b"].close(); pw["p"].stop()
 
     if not state.get("greeted_v2") or commands:
         if send(state, msg_status(state, now)):
