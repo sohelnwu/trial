@@ -15,11 +15,12 @@
     "no longer",
     "not available",
     "not supported",
+    "paused",
     "region",
     "sold out",
     "unavailable"
   ],
   "error_alert_every_hours": 6,
   "errors_before_alert": 3,
-  "telegram_from_actions": true
+  "telegram_from_actions": false
 }
