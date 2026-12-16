@@ -1,9 +1,9 @@
 {
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
-      "status": "active",
-      "checked": 1797439839,
-      "active_since": 1797393933,
+      "status": "inactive",
+      "checked": 1797440024,
+      "active_since": null,
       "history": [
         {
           "start": 1797355260,
@@ -18,7 +18,7 @@
           "end": 1797428435
         }
       ],
-      "checks": 186,
+      "checks": 187,
       "details": {
         "gifts": [
           "Amazon $5",
@@ -30,7 +30,7 @@
         "latest": "saharia → Walmart $5",
         "rating": "4.6★ (30K+ রিভিউ)"
       },
-      "inactive_since": 1797393639
+      "inactive_since": 1797440024
     }
   },
   "chat_id": "5678881532",
