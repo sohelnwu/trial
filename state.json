@@ -1,21 +1,29 @@
 {
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
-      "status": "unknown",
-      "checked": 1797388846,
-      "active_since": null,
+      "status": "active",
+      "checked": 1797389137,
+      "active_since": 1797389137,
       "history": [
         {
           "start": 1797355260,
           "end": 1797388846
+        },
+        {
+          "start": 1797389137,
+          "end": null
         }
       ],
-      "checks": 15,
+      "checks": 16,
       "details": {
-        "gifts": [],
-        "people": null,
-        "sender": null,
-        "latest": null,
+        "gifts": [
+          "Amazon $5",
+          "Walmart $5",
+          "PayPal $5"
+        ],
+        "people": "200,000",
+        "sender": "ckf",
+        "latest": "esuhi → Amazon $5",
         "rating": "4.6★ (30K+ রিভিউ)"
       },
       "inactive_since": 1797388846
