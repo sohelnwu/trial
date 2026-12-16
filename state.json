@@ -1,9 +1,9 @@
 {
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
-      "status": "active",
-      "checked": 1797456035,
-      "active_since": 1797445552,
+      "status": "inactive",
+      "checked": 1797456367,
+      "active_since": null,
       "history": [
         {
           "start": 1797355260,
@@ -19,10 +19,10 @@
         },
         {
           "start": 1797445552,
-          "end": null
+          "end": 1797456367
         }
       ],
-      "checks": 240,
+      "checks": 241,
       "details": {
         "gifts": [
           "Amazon $5",
@@ -34,7 +34,7 @@
         "latest": "danielfoster → Walmart $5",
         "rating": "4.6★ (30K+ রিভিউ)"
       },
-      "inactive_since": 1797440024
+      "inactive_since": 1797456367
     }
   },
   "chat_id": "5678881532",
