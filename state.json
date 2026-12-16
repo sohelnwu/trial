@@ -2,7 +2,7 @@
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
       "status": "inactive",
-      "checked": 1797444046,
+      "checked": 1797444349,
       "active_since": null,
       "history": [
         {
@@ -18,7 +18,7 @@
           "end": 1797428435
         }
       ],
-      "checks": 200,
+      "checks": 201,
       "details": {
         "gifts": [
           "Amazon $5",
@@ -27,7 +27,7 @@
         ],
         "people": "200,000",
         "sender": "ckf",
-        "latest": "beautifulgir → Walmart $5",
+        "latest": "ahnaf → Walmart $5",
         "rating": "4.6★ (30K+ রিভিউ)"
       },
       "inactive_since": 1797440024
