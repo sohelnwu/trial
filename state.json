@@ -2,7 +2,7 @@
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
       "status": "inactive",
-      "checked": 1797537021,
+      "checked": 1797537142,
       "active_since": null,
       "history": [
         {
@@ -42,11 +42,11 @@
           "end": 1797528143
         }
       ],
-      "checks": 822,
+      "checks": 823,
       "details": {
         "block": "paused",
         "people": "200,000",
-        "latest": "vern78 → Amazon",
+        "latest": "andre098 → Amazon",
         "gifts": [
           "Amazon $5",
           "Walmart $5",
