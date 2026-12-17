@@ -2,7 +2,7 @@
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
       "status": "inactive",
-      "checked": 1797510502,
+      "checked": 1797510629,
       "active_since": null,
       "history": [
         {
@@ -38,11 +38,11 @@
           "end": 1797510142
         }
       ],
-      "checks": 600,
+      "checks": 601,
       "details": {
         "block": "paused",
         "people": "200,000",
-        "latest": "wisegiraffe0 → Walmart",
+        "latest": "juliannwheel → Amazon",
         "gifts": [],
         "rating": "4.6★ (30K+ রিভিউ)"
       },
