@@ -1,9 +1,9 @@
 {
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
-      "status": "active",
-      "checked": 1797510021,
-      "active_since": 1797504021,
+      "status": "inactive",
+      "checked": 1797510142,
+      "active_since": null,
       "history": [
         {
           "start": 1797355260,
@@ -35,18 +35,18 @@
         },
         {
           "start": 1797504021,
-          "end": null
+          "end": 1797510142
         }
       ],
-      "checks": 596,
+      "checks": 597,
       "details": {
-        "block": null,
+        "block": "paused",
         "people": "200,000",
         "latest": "ekra → Walmart",
         "gifts": [],
         "rating": "4.6★ (30K+ রিভিউ)"
       },
-      "inactive_since": 1797503902
+      "inactive_since": 1797510142
     }
   },
   "chat_id": "5678881532",
