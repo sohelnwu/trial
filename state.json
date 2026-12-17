@@ -2,7 +2,7 @@
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
       "status": "inactive",
-      "checked": 1797477861,
+      "checked": 1797477994,
       "active_since": null,
       "history": [
         {
@@ -26,11 +26,11 @@
           "end": 1797477750
         }
       ],
-      "checks": 328,
+      "checks": 329,
       "details": {
         "block": "paused",
         "people": "200,000",
-        "latest": "evanjamessta → Paypal",
+        "latest": "keeganvanroo → Walmart",
         "gifts": [
           "Amazon $5",
           "Walmart $5",
