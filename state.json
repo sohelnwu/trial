@@ -1,9 +1,9 @@
 {
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
-      "status": "active",
-      "checked": 1797614426,
-      "active_since": 1797610946,
+      "status": "inactive",
+      "checked": 1797614547,
+      "active_since": null,
       "history": [
         {
           "start": 1797355260,
@@ -63,18 +63,18 @@
         },
         {
           "start": 1797610946,
-          "end": null
+          "end": 1797614547
         }
       ],
-      "checks": 1467,
+      "checks": 1468,
       "details": {
-        "block": null,
+        "block": "paused",
         "people": "200,000",
-        "latest": "jonse → Walmart",
+        "latest": "claudiehacke → Amazon",
         "gifts": [],
         "rating": "4.6★ (30K+ রিভিউ)"
       },
-      "inactive_since": 1797600158
+      "inactive_since": 1797614547
     }
   },
   "chat_id": "5678881532",
