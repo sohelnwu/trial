@@ -2,7 +2,7 @@
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
       "status": "active",
-      "checked": 1797583826,
+      "checked": 1797583943,
       "active_since": 1797582146,
       "history": [
         {
@@ -58,11 +58,11 @@
           "end": null
         }
       ],
-      "checks": 1212,
+      "checks": 1213,
       "details": {
         "block": null,
         "people": "200,000",
-        "latest": "mrwwter → Walmart",
+        "latest": "oreliachavez → Amazon",
         "gifts": [],
         "rating": "4.6★ (30K+ রিভিউ)"
       },
