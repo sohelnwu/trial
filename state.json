@@ -2,7 +2,7 @@
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
       "status": "inactive",
-      "checked": 1797669997,
+      "checked": 1797670117,
       "active_since": null,
       "history": [
         {
@@ -82,11 +82,11 @@
           "end": 1797668559
         }
       ],
-      "checks": 1919,
+      "checks": 1920,
       "details": {
         "block": "paused",
         "people": "200,000",
-        "latest": "rachelcarrio → Walmart",
+        "latest": "loyali → Walmart",
         "gifts": [],
         "rating": "4.6★ (30K+ রিভিউ)"
       },
