@@ -2,7 +2,7 @@
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
       "status": "active",
-      "checked": 1797642626,
+      "checked": 1797642744,
       "active_since": 1797639746,
       "history": [
         {
@@ -70,11 +70,11 @@
           "end": null
         }
       ],
-      "checks": 1691,
+      "checks": 1692,
       "details": {
         "block": null,
         "people": "200,000",
-        "latest": "eloraburk → Amazon",
+        "latest": "hiking → Walmart",
         "gifts": [],
         "rating": "4.6★ (30K+ রিভিউ)"
       },
