@@ -2,7 +2,7 @@
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
       "status": "inactive",
-      "checked": 1797670825,
+      "checked": 1797670967,
       "active_since": null,
       "history": [
         {
@@ -82,11 +82,11 @@
           "end": 1797668559
         }
       ],
-      "checks": 1926,
+      "checks": 1927,
       "details": {
         "block": "paused",
         "people": "200,000",
-        "latest": "graciegalind → Walmart",
+        "latest": "sadiejoseph → Walmart",
         "gifts": [],
         "rating": "4.6★ (30K+ রিভিউ)"
       },
