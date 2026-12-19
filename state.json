@@ -2,7 +2,7 @@
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
       "status": "active",
-      "checked": 1797667848,
+      "checked": 1797667944,
       "active_since": 1797664952,
       "history": [
         {
@@ -82,11 +82,11 @@
           "end": null
         }
       ],
-      "checks": 1901,
+      "checks": 1902,
       "details": {
         "block": null,
         "people": "200,000",
-        "latest": "yenibyfernan → Walmart",
+        "latest": "alim8 → Walmart",
         "gifts": [],
         "rating": "4.6★ (30K+ রিভিউ)"
       },
