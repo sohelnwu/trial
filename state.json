@@ -1,9 +1,9 @@
 {
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
-      "status": "active",
-      "checked": 1797643224,
-      "active_since": 1797639746,
+      "status": "inactive",
+      "checked": 1797643658,
+      "active_since": null,
       "history": [
         {
           "start": 1797355260,
@@ -67,18 +67,18 @@
         },
         {
           "start": 1797639746,
-          "end": null
+          "end": 1797643658
         }
       ],
-      "checks": 1696,
+      "checks": 1697,
       "details": {
-        "block": null,
+        "block": "paused",
         "people": "200,000",
-        "latest": "eloraburk → Amazon",
+        "latest": "lionu68 → Walmart",
         "gifts": [],
         "rating": "4.6★ (30K+ রিভিউ)"
       },
-      "inactive_since": 1797614547
+      "inactive_since": 1797643658
     }
   },
   "chat_id": "5678881532",
