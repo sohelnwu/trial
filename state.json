@@ -2,7 +2,7 @@
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
       "status": "inactive",
-      "checked": 1797673584,
+      "checked": 1797673705,
       "active_since": null,
       "history": [
         {
@@ -82,11 +82,11 @@
           "end": 1797668559
         }
       ],
-      "checks": 1949,
+      "checks": 1950,
       "details": {
         "block": "paused",
         "people": "200,000",
-        "latest": "wisehamster7 → Walmart",
+        "latest": "jesica45 → Walmart",
         "gifts": [],
         "rating": "4.6★ (30K+ রিভিউ)"
       },
