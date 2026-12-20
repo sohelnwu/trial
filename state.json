@@ -1,9 +1,9 @@
 {
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
-      "status": "active",
-      "checked": 1797747627,
-      "active_since": 1797744144,
+      "status": "inactive",
+      "checked": 1797747754,
+      "active_since": null,
       "history": [
         {
           "start": 1797355260,
@@ -87,18 +87,18 @@
         },
         {
           "start": 1797744144,
-          "end": null
+          "end": 1797747754
         }
       ],
-      "checks": 2568,
+      "checks": 2569,
       "details": {
-        "block": null,
+        "block": "paused",
         "people": "200,000",
         "latest": "jonathanmccl → Walmart",
         "gifts": [],
         "rating": "4.6★ (30K+ রিভিউ)"
       },
-      "inactive_since": 1797690158
+      "inactive_since": 1797747754
     }
   },
   "chat_id": "5678881532",
