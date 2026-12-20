@@ -1,9 +1,9 @@
 {
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
-      "status": "active",
-      "checked": 1797780025,
-      "active_since": 1797780025,
+      "status": "inactive",
+      "checked": 1797780147,
+      "active_since": null,
       "history": [
         {
           "start": 1797355260,
@@ -99,18 +99,18 @@
         },
         {
           "start": 1797780025,
-          "end": null
+          "end": 1797780147
         }
       ],
-      "checks": 2836,
+      "checks": 2837,
       "details": {
-        "block": null,
+        "block": "paused",
         "people": "200,000",
         "latest": "innocentrabb → Walmart",
         "gifts": [],
         "rating": "4.6★ (30K+ রিভিউ)"
       },
-      "inactive_since": 1797779906
+      "inactive_since": 1797780147
     }
   },
   "chat_id": "5678881532",
