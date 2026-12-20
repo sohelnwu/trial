@@ -155,14 +155,39 @@ async function placeCall(user) {
     return ok;
   } catch (e) { console.log("callmebot failed", user, String(e)); return false; }
 }
+// Free phone alarm via ntfy.sh (NTFY_TOPIC secret): urgent priority = loud sound,
+// long vibration and a pop-up on the phone. Sent 3 times, about a minute apart.
+async function ntfy(env, n) {
+  if (!env.NTFY_TOPIC) return;
+  try {
+    const r = await fetch(`https://ntfy.sh/${env.NTFY_TOPIC}`, {
+      method: "POST",
+      headers: { Title: `AHEALTH gift offer ACTIVE! (${n}/3)`, Priority: "urgent", Tags: "rotating_light,gift",
+        Click: "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716" },
+      body: "AHEALTH gift offer চালু হয়েছে! এখনই খোলো।",
+    });
+    console.log("ntfy", n, r.status);
+  } catch (e) { console.log("ntfy failed", String(e)); }
+}
 async function callAlert(env, now) {
-  const users = callUsers(env);
-  if (!users.length) return;
   const lastCall = Number((await env.KV.get("last_call")) || 0);
   if (now - lastCall < 600) return; // at most one alert every 10 minutes
   await env.KV.put("last_call", String(now));
+  if (env.NTFY_TOPIC) {
+    await ntfy(env, 1);
+    await env.KV.put("ntfy_left", "2");
+  }
+  const users = callUsers(env);
+  if (!users.length) return;
   await env.KV.put("call_pending", JSON.stringify({ users, tries: 0, next: now }));
   await retryCalls(env, now);
+}
+async function retryNtfy(env) {
+  const left = Number((await env.KV.get("ntfy_left")) || 0);
+  if (!left) return;
+  await ntfy(env, 4 - left);
+  if (left > 1) await env.KV.put("ntfy_left", String(left - 1));
+  else await env.KV.delete("ntfy_left");
 }
 async function retryCalls(env, now) {
   const p = JSON.parse((await env.KV.get("call_pending")) || "null");
@@ -201,6 +226,7 @@ async function tick(env, scheduledTime) {
   const minute = new Date(scheduledTime).getUTCMinutes();
   if (minute % 2 === 0) await dispatch(env); // every 2 minutes
   await retryCalls(env, now); // finish any CallMeBot call that was skipped earlier
+  await retryNtfy(env); // repeat the phone alarm (3 alarms, ~1 minute apart)
 
   const state = await readState(env);
   // make sure the owner (first chat the old watcher learned) is subscribed
