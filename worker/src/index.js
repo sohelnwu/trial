@@ -138,6 +138,42 @@ async function broadcast(env, text) {
   if (keep.length !== subs.length) await setSubs(env, keep);
 }
 
+// Telegram voice call via CallMeBot when the offer turns active.
+// CALL_USERS: comma-separated Telegram @usernames (each must /start @CallMeBot_txtbot once).
+// CallMeBot is a shared free service: it sometimes skips a call (FLOOD) or refuses
+// two calls within 65 s. A skipped call stays pending and is retried every ~2 minutes.
+function callUsers(env) {
+  return String(env.CALL_USERS || "").split(",").map((s) => s.trim()).filter(Boolean);
+}
+async function placeCall(user) {
+  const text = "AHEALTH gift offer is active now. Open the gift link quickly.";
+  try {
+    const r = await fetch(`http://api.callmebot.com/start.php?user=${encodeURIComponent(user)}&text=${encodeURIComponent(text)}&lang=en-US-Standard-B&rpt=3&cc=no`);
+    const body = (await r.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const ok = r.ok && !/error|skipped|not allowed/i.test(body);
+    console.log("callmebot", user, ok ? "OK" : "FAILED", body.slice(-200));
+    return ok;
+  } catch (e) { console.log("callmebot failed", user, String(e)); return false; }
+}
+async function callAlert(env, now) {
+  const users = callUsers(env);
+  if (!users.length) return;
+  const lastCall = Number((await env.KV.get("last_call")) || 0);
+  if (now - lastCall < 600) return; // at most one alert every 10 minutes
+  await env.KV.put("last_call", String(now));
+  await env.KV.put("call_pending", JSON.stringify({ users, tries: 0, next: now }));
+  await retryCalls(env, now);
+}
+async function retryCalls(env, now) {
+  const p = JSON.parse((await env.KV.get("call_pending")) || "null");
+  if (!p || now < p.next) return;
+  const left = [];
+  for (const u of p.users) if (!(await placeCall(u))) left.push(u);
+  p.tries += 1;
+  if (!left.length || p.tries >= 6) { await env.KV.delete("call_pending"); return; }
+  await env.KV.put("call_pending", JSON.stringify({ users: left, tries: p.tries, next: now + 110 }));
+}
+
 // ---------- handlers ----------
 async function handleUpdate(env, upd) {
   const msg = upd.message;
@@ -164,6 +200,7 @@ async function tick(env, scheduledTime) {
   const now = Math.floor(scheduledTime / 1000);
   const minute = new Date(scheduledTime).getUTCMinutes();
   if (minute % 2 === 0) await dispatch(env); // every 2 minutes
+  await retryCalls(env, now); // finish any CallMeBot call that was skipped earlier
 
   const state = await readState(env);
   // make sure the owner (first chat the old watcher learned) is subscribed
@@ -185,7 +222,10 @@ async function tick(env, scheduledTime) {
     next[url] = { status: pg.status, active_since: pg.active_since || null, via: direct ? "api" : "github" };
     const prev = last[url];
     if (prev && prev.status !== pg.status) {
-      if (pg.status === "active") await broadcast(env, activeMsg(url, pg, now));
+      if (pg.status === "active") {
+        await broadcast(env, activeMsg(url, pg, now));
+        await callAlert(env, now);
+      }
       else if (prev.status === "active") await broadcast(env, inactiveMsg(url, pg, prev.active_since, now));
     }
     // watcher silent for 30+ minutes → warn once
