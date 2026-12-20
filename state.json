@@ -2,7 +2,7 @@
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
       "status": "inactive",
-      "checked": 1797796719,
+      "checked": 1797796826,
       "active_since": null,
       "history": [
         {
@@ -102,11 +102,11 @@
           "end": 1797780147
         }
       ],
-      "checks": 2966,
+      "checks": 2967,
       "details": {
         "block": "paused",
         "people": "200,000",
-        "latest": "gabrielchris → Walmart",
+        "latest": "chlorishampt → Walmart",
         "gifts": [],
         "rating": "4.6★ (30K+ রিভিউ)"
       },
