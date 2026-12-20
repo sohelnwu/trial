@@ -2,7 +2,7 @@
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
       "status": "inactive",
-      "checked": 1797763106,
+      "checked": 1797763226,
       "active_since": null,
       "history": [
         {
@@ -90,11 +90,11 @@
           "end": 1797747754
         }
       ],
-      "checks": 2697,
+      "checks": 2698,
       "details": {
         "block": "paused",
         "people": "200,000",
-        "latest": "mairfrost → Walmart",
+        "latest": "aborini → Walmart",
         "gifts": [],
         "rating": "4.6★ (30K+ রিভিউ)"
       },
