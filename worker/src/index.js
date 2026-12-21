@@ -205,6 +205,66 @@ async function liveState(env) {
   return state;
 }
 
+// ---------- phone alarm (ntfy) + Telegram voice call (CallMeBot) ----------
+// CALL_USERS secret: comma-separated Telegram @usernames. CallMeBot is free but rate-limited
+// (one call per 65 s); a skipped call stays pending and is retried every ~2 minutes.
+function callUsers(env) {
+  return String(env.CALL_USERS || "").split(",").map((s) => s.trim()).filter(Boolean);
+}
+async function placeCall(user) {
+  const text = "AHEALTH gift offer is active now. Open the gift link quickly.";
+  try {
+    const r = await fetch(`http://api.callmebot.com/start.php?user=${encodeURIComponent(user)}&text=${encodeURIComponent(text)}&lang=en-US-Standard-B&rpt=3&cc=no`);
+    const body = (await r.text()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    const ok = r.ok && !/error|skipped|not allowed/i.test(body);
+    console.log("callmebot", user, ok ? "OK" : "FAILED", body.slice(-200));
+    return ok;
+  } catch (e) { console.log("callmebot failed", user, String(e)); return false; }
+}
+// Free phone alarm via ntfy.sh (NTFY_TOPIC secret): urgent priority = loud sound,
+// long vibration and a pop-up on the phone. Sent 3 times, about a minute apart.
+async function ntfy(env, n) {
+  if (!env.NTFY_TOPIC) return;
+  try {
+    const r = await fetch(`https://ntfy.sh/${env.NTFY_TOPIC}`, {
+      method: "POST",
+      headers: { Title: `AHEALTH gift offer ACTIVE! (${n}/3)`, Priority: "urgent", Tags: "rotating_light,gift",
+        Click: "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716" },
+      body: "AHEALTH gift offer চালু হয়েছে! এখনই খোলো।",
+    });
+    console.log("ntfy", n, r.status);
+  } catch (e) { console.log("ntfy failed", String(e)); }
+}
+async function callAlert(env, now) {
+  const lastCall = Number((await env.KV.get("last_call")) || 0);
+  if (now - lastCall < 600) return; // at most one alert every 10 minutes
+  await env.KV.put("last_call", String(now));
+  if (env.NTFY_TOPIC) {
+    await ntfy(env, 1);
+    await env.KV.put("ntfy_left", "2");
+  }
+  const users = callUsers(env);
+  if (!users.length) return;
+  await env.KV.put("call_pending", JSON.stringify({ users, tries: 0, next: now }));
+  await retryCalls(env, now);
+}
+async function retryNtfy(env) {
+  const left = Number((await env.KV.get("ntfy_left")) || 0);
+  if (!left) return;
+  await ntfy(env, 4 - left);
+  if (left > 1) await env.KV.put("ntfy_left", String(left - 1));
+  else await env.KV.delete("ntfy_left");
+}
+async function retryCalls(env, now) {
+  const p = JSON.parse((await env.KV.get("call_pending")) || "null");
+  if (!p || now < p.next) return;
+  const left = [];
+  for (const u of p.users) if (!(await placeCall(u))) left.push(u);
+  p.tries += 1;
+  if (!left.length || p.tries >= 6) { await env.KV.delete("call_pending"); return; }
+  await env.KV.put("call_pending", JSON.stringify({ users: left, tries: p.tries, next: now + 110 }));
+}
+
 // ---------- handlers ----------
 async function reply(env, chat, kind) {
   const now = Math.floor(Date.now() / 1000);
@@ -281,6 +341,8 @@ async function tick(env, scheduledTime) {
   const minute = new Date(scheduledTime).getUTCMinutes();
   if (minute % 2 === 0) await dispatch(env); // every 2 minutes
   await upgradeWebhook(env);
+  await retryCalls(env, now); // finish any CallMeBot call that was skipped earlier
+  await retryNtfy(env); // repeat the phone alarm (3 alarms, ~1 minute apart)
 
   const state = await readState(env);
   if (state.chat_id && !(await env.KV.get("owner_added"))) {
@@ -304,7 +366,7 @@ async function tick(env, scheduledTime) {
       details: pg.details, checked: live ? now : pg.checked };
 
     if (prev && prev.status !== status) {
-      if (status === "active") await broadcast(env, activeMsg(url, pg, now), buttons(url, true));
+      if (status === "active") { await broadcast(env, activeMsg(url, pg, now), buttons(url, true)); await callAlert(env, now); }
       else if (prev.status === "active") await broadcast(env, inactiveMsg(url, pg, prev.active_since, now), buttons(url, false));
     } else if (status === "active" && active_since && now - active_since > 1800 && !prev?.reminded) {
       await broadcast(env, reminderMsg(pg, now), buttons(url, true)); // one reminder after 30 min
