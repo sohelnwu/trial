@@ -8,6 +8,8 @@ const WORKFLOW = "watch.yml";
 const API = "https://prod-api-tiger.moneywalk.money/gift-unwraps/web-gifts";
 const BN = (s) => String(s).replace(/[0-9]/g, (d) => "০১২৩৪৫৬৭৮৯"[d]);
 const MONTHS = ["জানু", "ফেব্রু", "মার্চ", "এপ্রিল", "মে", "জুন", "জুলাই", "আগস্ট", "সেপ্টে", "অক্টো", "নভে", "ডিসে"];
+// PRIVATE MODE: only this Telegram chat can use the bot or get alerts.
+const OWNER = "5678881532";
 const LINE = "━━━━━━━━━━━━━━━";
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -171,8 +173,11 @@ async function directCheck(env, url) {
 }
 
 // ---------- subscribers ----------
-async function getSubs(env) { return JSON.parse((await env.KV.get("subs")) || "[]"); }
-async function setSubs(env, s) { await env.KV.put("subs", JSON.stringify([...new Set(s)])); }
+async function getSubs(env) {
+  const subs = JSON.parse((await env.KV.get("subs")) || "[]");
+  return subs.includes(OWNER) ? [OWNER] : []; // private: never send to anyone else
+}
+async function setSubs(env, s) { await env.KV.put("subs", JSON.stringify([...new Set(s)].filter((c) => c === OWNER))); }
 async function send(env, chat, text, markup) {
   const body = { chat_id: chat, text, parse_mode: "HTML", disable_web_page_preview: true };
   if (markup) body.reply_markup = markup;
@@ -278,6 +283,12 @@ async function reply(env, chat, kind) {
   }
 }
 async function handleUpdate(env, upd) {
+  const from = String(upd.callback_query?.message?.chat?.id ?? upd.message?.chat?.id ?? "");
+  if (from !== OWNER) {
+    if (upd.callback_query) await tg(env, "answerCallbackQuery", { callback_query_id: upd.callback_query.id });
+    if (upd.message?.chat?.type === "private") await send(env, from, "🔒 এটি একটি প্রাইভেট bot। এখানে প্রবেশের অনুমতি নেই।");
+    return;
+  }
   if (upd.callback_query) {
     const q = upd.callback_query;
     await tg(env, "answerCallbackQuery", { callback_query_id: q.id, text: "এক সেকেন্ড…" });
@@ -301,7 +312,7 @@ async function handleUpdate(env, upd) {
     await setSubs(env, (await getSubs(env)).filter((c) => c !== chat));
     await send(env, chat, "🔕 <b>নোটিফিকেশন বন্ধ করা হলো।</b>\nআবার চালু করতে /start লিখুন।");
   } else if (text.startsWith("/users")) {
-    const owner = await env.KV.get("owner");
+    const owner = OWNER;
     if (chat !== owner) return send(env, chat, "🔒 এই কমান্ড শুধু bot-এর মালিকের জন্য।");
     const subs = await getSubs(env);
     const joined = JSON.parse((await env.KV.get("joined")) || "{}");
@@ -345,6 +356,7 @@ async function tick(env, scheduledTime) {
   await retryNtfy(env); // repeat the phone alarm (3 alarms, ~1 minute apart)
 
   const state = await readState(env);
+  if (!(await env.KV.get("private_v1"))) { await env.KV.put("subs", JSON.stringify([OWNER])); await env.KV.put("private_v1", "1"); }
   if (state.chat_id && !(await env.KV.get("owner_added"))) {
     await setSubs(env, [...(await getSubs(env)), String(state.chat_id)]);
     await env.KV.put("owner_added", "1");
@@ -399,6 +411,7 @@ export default {
     }
     if (url.pathname === "/setup") {
       let secret = await env.KV.get("hook_secret");
+      if (secret && url.searchParams.get("key") !== secret) return new Response("forbidden", { status: 403 });
       if (!secret) { secret = crypto.randomUUID().replace(/-/g, ""); await env.KV.put("hook_secret", secret); }
       const hook = await tg(env, "setWebhook", { url: `${url.origin}/tg`, secret_token: secret, allowed_updates: ["message", "callback_query"] });
       await env.KV.delete("hook_v2");
