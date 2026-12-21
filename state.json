@@ -1,8 +1,8 @@
 {
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
-      "status": "inactive",
-      "checked": 1797856106,
+      "status": "unknown",
+      "checked": 1797856224,
       "active_since": null,
       "history": [
         {
@@ -102,12 +102,12 @@
           "end": 1797780147
         }
       ],
-      "checks": 3453,
+      "checks": 3454,
       "details": {
-        "block": "paused",
-        "people": "200,000",
-        "latest": "avahailey → Paypal",
         "gifts": [],
+        "people": null,
+        "sender": null,
+        "latest": null,
         "rating": "4.6★ (30K+ রিভিউ)"
       },
       "inactive_since": 1797780147
