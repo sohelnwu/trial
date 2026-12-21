@@ -228,12 +228,30 @@ async function handleUpdate(env, upd) {
   const chat = String(msg.chat.id);
   const text = (msg.text || "").trim().toLowerCase();
   if (text.startsWith("/start")) {
-    await setSubs(env, [...(await getSubs(env)), chat]);
+    const subs = await getSubs(env);
+    if (!subs.includes(chat)) {
+      const joined = JSON.parse((await env.KV.get("joined")) || "{}");
+      joined[chat] = Math.floor(Date.now() / 1000);
+      await env.KV.put("joined", JSON.stringify(joined));
+    }
+    await setSubs(env, [...subs, chat]);
     await send(env, chat, WELCOME);
     await reply(env, chat, "status");
   } else if (text.startsWith("/stop")) {
     await setSubs(env, (await getSubs(env)).filter((c) => c !== chat));
     await send(env, chat, "🔕 <b>নোটিফিকেশন বন্ধ করা হলো।</b>\nআবার চালু করতে /start লিখুন।");
+  } else if (text.startsWith("/users")) {
+    const owner = await env.KV.get("owner");
+    if (chat !== owner) return send(env, chat, "🔒 এই কমান্ড শুধু bot-এর মালিকের জন্য।");
+    const subs = await getSubs(env);
+    const joined = JSON.parse((await env.KV.get("joined")) || "{}");
+    const now = Math.floor(Date.now() / 1000);
+    const inDays = (d) => Object.entries(joined).filter(([c, t]) => subs.includes(c) && now - t < d * 86400).length;
+    await send(env, chat, ["👥 <b>Bot ইউজার রিপোর্ট</b>", LINE,
+      `🔔 এখন নোটিফিকেশন পাচ্ছে: <b>${BN(subs.length)} জন</b>`,
+      `🆕 গত ২৪ ঘণ্টায় নতুন: ${BN(inDays(1))} জন`, `📅 গত ৭ দিনে নতুন: ${BN(inDays(7))} জন`, LINE,
+      "ℹ️ যারা bot ব্লক করেছে, তারা নিজে থেকেই তালিকা থেকে বাদ যায়।",
+      "ℹ️ নতুন যোগ দেওয়ার হিসাব রাখা শুরু হয়েছে এই আপডেট থেকে।"].join("\n"));
   } else if (text.startsWith("/history")) {
     await reply(env, chat, "history");
   } else if (text.startsWith("/status") || text === "status") {
@@ -269,6 +287,7 @@ async function tick(env, scheduledTime) {
     await setSubs(env, [...(await getSubs(env)), String(state.chat_id)]);
     await env.KV.put("owner_added", "1");
   }
+  if (state.chat_id && !(await env.KV.get("owner"))) await env.KV.put("owner", String(state.chat_id));
   const last = JSON.parse((await env.KV.get("last")) || "{}");
   const next = {};
   for (const [url, pg] of Object.entries(state.pages || {})) {
