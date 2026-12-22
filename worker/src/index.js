@@ -172,25 +172,39 @@ async function directCheck(env, url) {
   } catch (e) { return null; }
 }
 
-// ---------- subscribers ----------
+// ---------- subscribers & access ----------
+// Owner: full access. Members: owner-approved users who only receive offer alerts.
 async function getSubs(env) {
   const subs = JSON.parse((await env.KV.get("subs")) || "[]");
-  return subs.includes(OWNER) ? [OWNER] : []; // private: never send to anyone else
+  return subs.includes(OWNER) ? [OWNER] : []; // owner's own on/off switch
 }
 async function setSubs(env, s) { await env.KV.put("subs", JSON.stringify([...new Set(s)].filter((c) => c === OWNER))); }
+async function getMembers(env) { return JSON.parse((await env.KV.get("members")) || "{}"); }
+async function setMembers(env, m) { await env.KV.put("members", JSON.stringify(m)); }
+async function getPending(env) { return JSON.parse((await env.KV.get("pending")) || "{}"); }
+async function setPending(env, m) { await env.KV.put("pending", JSON.stringify(m)); }
+function who(u) { return `${esc(u.name || "নাম নেই")}${u.username ? ` (@${esc(u.username)})` : ""}`; }
+
 async function send(env, chat, text, markup) {
   const body = { chat_id: chat, text, parse_mode: "HTML", disable_web_page_preview: true };
   if (markup) body.reply_markup = markup;
   return tg(env, "sendMessage", body);
 }
+// Members only get link buttons (no status/history).
+function viewerMarkup(markup) {
+  const rows = (markup?.inline_keyboard || []).map((r) => r.filter((b) => b.url)).filter((r) => r.length);
+  return rows.length ? { inline_keyboard: rows } : undefined;
+}
 async function broadcast(env, text, markup) {
-  const subs = await getSubs(env);
-  const keep = [];
-  for (const c of subs) {
-    const r = await send(env, c, text, markup);
-    if (r.ok || r.error_code !== 403) keep.push(c); // 403 = user blocked the bot
+  for (const c of await getSubs(env)) await send(env, c, text, markup);
+  const members = await getMembers(env);
+  let changed = false;
+  for (const [id, m] of Object.entries(members)) {
+    if (m.muted) continue;
+    const r = await send(env, id, text, viewerMarkup(markup));
+    if (!r.ok && r.error_code === 403) { delete members[id]; changed = true; } // blocked the bot
   }
-  if (keep.length !== subs.length) await setSubs(env, keep);
+  if (changed) await setMembers(env, members);
 }
 
 // Merge the live API answer into the GitHub state so every message shows fresh numbers.
@@ -282,15 +296,78 @@ async function reply(env, chat, kind) {
     await send(env, chat, "⚠️ এই মুহূর্তে তথ্য আনা গেল না, একটু পরে আবার চেষ্টা করুন।");
   }
 }
+async function ownerAccess(env, action, id, q) {
+  const members = await getMembers(env), pending = await getPending(env);
+  const u = pending[id] || members[id] || { name: id };
+  let note;
+  if (action === "ok") {
+    members[id] = { name: u.name, username: u.username, added: Math.floor(Date.now() / 1000) };
+    delete pending[id];
+    await send(env, id, "✅ <b>আপনাকে অনুমতি দেওয়া হয়েছে!</b>\n\nএখন থেকে AHEALTH গিফট অফার চালু হলেই এখানে নোটিফিকেশন পাবেন। 🎁\n\n/stop — নোটিফিকেশন বন্ধ\n/start — আবার চালু");
+    note = `✅ ${who(u)} — অনুমতি দেওয়া হলো`;
+  } else if (action === "no") {
+    delete pending[id];
+    note = `❌ ${who(u)} — অনুরোধ বাতিল`;
+  } else if (action === "rm") {
+    delete members[id];
+    await send(env, id, "🔕 আপনার নোটিফিকেশন অ্যাক্সেস সরিয়ে নেওয়া হয়েছে।");
+    note = `🗑️ ${who(u)} — অ্যাক্সেস সরানো হলো`;
+  }
+  await setMembers(env, members); await setPending(env, pending);
+  if (q) await tg(env, "editMessageText", { chat_id: q.message.chat.id, message_id: q.message.message_id, text: note, parse_mode: "HTML" });
+  else await send(env, OWNER, note);
+}
+
+async function usersReport(env) {
+  const members = await getMembers(env), pending = await getPending(env);
+  const L = ["👥 <b>অ্যাক্সেস তালিকা</b>", LINE, `👑 আপনি (মালিক)`, ""];
+  const ids = Object.keys(members);
+  L.push(`🔔 নোটিফিকেশন পাচ্ছে: <b>${BN(ids.length)} জন</b>`);
+  for (const [id, m] of Object.entries(members)) L.push(`• ${who(m)} <code>${id}</code>${m.muted ? " 🔕" : ""}`);
+  if (Object.keys(pending).length) {
+    L.push("", `⏳ অপেক্ষায় আছে: ${BN(Object.keys(pending).length)} জন`);
+    for (const [id, m] of Object.entries(pending)) L.push(`• ${who(m)} <code>${id}</code>`);
+  }
+  L.push(LINE, "সরাতে নিচের বাটনে চাপুন।", "হাতে যোগ করতে: <code>/add আইডি</code>");
+  const rows = [
+    ...Object.entries(pending).slice(0, 10).map(([id, m]) => [{ text: `✅ ${m.name || id}`, callback_data: `ok:${id}` }, { text: "❌", callback_data: `no:${id}` }]),
+    ...ids.slice(0, 20).map((id) => [{ text: `🗑️ ${members[id].name || id} সরান`, callback_data: `rm:${id}` }]),
+  ];
+  return [L.join("\n"), rows.length ? { inline_keyboard: rows } : undefined];
+}
+
+async function handleGuest(env, msg) {
+  const id = String(msg.chat.id);
+  const text = (msg.text || "").trim().toLowerCase();
+  const members = await getMembers(env);
+  if (members[id]) {
+    if (text.startsWith("/stop")) { members[id].muted = true; await setMembers(env, members);
+      return send(env, id, "🔕 নোটিফিকেশন বন্ধ। আবার চালু করতে /start লিখুন।"); }
+    if (text.startsWith("/start")) { delete members[id].muted; await setMembers(env, members);
+      return send(env, id, "🔔 <b>নোটিফিকেশন চালু আছে।</b>\nAHEALTH গিফট অফার চালু হলেই এখানে জানানো হবে। 🎁\n\n/stop — নোটিফিকেশন বন্ধ"); }
+    return send(env, id, `✅ আপনি নোটিফিকেশন ${members[id].muted ? "বন্ধ রেখেছেন (/start দিয়ে চালু করুন)" : "পাচ্ছেন — অফার চালু হলেই জানানো হবে"}।`);
+  }
+  const pending = await getPending(env);
+  if (pending[id]) return send(env, id, "⏳ আপনার অনুরোধ মালিকের কাছে পাঠানো আছে। অনুমতি পেলে এখানে জানানো হবে।");
+  if (Object.keys(pending).length >= 50) return send(env, id, "🔒 এটি একটি প্রাইভেট bot।");
+  const u = { name: [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(" "), username: msg.from?.username, at: Math.floor(Date.now() / 1000) };
+  pending[id] = u; await setPending(env, pending);
+  await send(env, OWNER, `🙋 <b>নতুন অ্যাক্সেস অনুরোধ</b>\n${LINE}\n👤 ${who(u)}\n🆔 <code>${id}</code>\n\nএকে শুধু অফারের নোটিফিকেশন পাওয়ার অনুমতি দেবেন?`,
+    { inline_keyboard: [[{ text: "✅ অনুমতি দিন", callback_data: `ok:${id}` }, { text: "❌ বাতিল", callback_data: `no:${id}` }]] });
+  return send(env, id, "🔒 <b>এটি একটি প্রাইভেট bot।</b>\n\nআপনার অনুরোধ মালিকের কাছে পাঠানো হয়েছে। অনুমতি পেলে এখানে জানিয়ে দেওয়া হবে।");
+}
+
 async function handleUpdate(env, upd) {
   const from = String(upd.callback_query?.message?.chat?.id ?? upd.message?.chat?.id ?? "");
   if (from !== OWNER) {
-    if (upd.callback_query) await tg(env, "answerCallbackQuery", { callback_query_id: upd.callback_query.id });
-    if (upd.message?.chat?.type === "private") await send(env, from, "🔒 এটি একটি প্রাইভেট bot। এখানে প্রবেশের অনুমতি নেই।");
+    if (upd.callback_query) return tg(env, "answerCallbackQuery", { callback_query_id: upd.callback_query.id });
+    if (upd.message?.chat?.type === "private") return handleGuest(env, upd.message);
     return;
   }
   if (upd.callback_query) {
     const q = upd.callback_query;
+    const m = /^(ok|no|rm):(-?\d+)$/.exec(q.data || "");
+    if (m) { await tg(env, "answerCallbackQuery", { callback_query_id: q.id, text: "হয়ে গেছে ✅" }); return ownerAccess(env, m[1], m[2], q); }
     await tg(env, "answerCallbackQuery", { callback_query_id: q.id, text: "এক সেকেন্ড…" });
     return reply(env, String(q.message.chat.id), q.data === "history" ? "history" : "status");
   }
@@ -299,51 +376,44 @@ async function handleUpdate(env, upd) {
   const chat = String(msg.chat.id);
   const text = (msg.text || "").trim().toLowerCase();
   if (text.startsWith("/start")) {
-    const subs = await getSubs(env);
-    if (!subs.includes(chat)) {
-      const joined = JSON.parse((await env.KV.get("joined")) || "{}");
-      joined[chat] = Math.floor(Date.now() / 1000);
-      await env.KV.put("joined", JSON.stringify(joined));
-    }
-    await setSubs(env, [...subs, chat]);
+    await setSubs(env, [...(await getSubs(env)), chat]);
     await send(env, chat, WELCOME);
     await reply(env, chat, "status");
   } else if (text.startsWith("/stop")) {
-    await setSubs(env, (await getSubs(env)).filter((c) => c !== chat));
-    await send(env, chat, "🔕 <b>নোটিফিকেশন বন্ধ করা হলো।</b>\nআবার চালু করতে /start লিখুন।");
+    await setSubs(env, []);
+    await send(env, chat, "🔕 <b>আপনার নিজের নোটিফিকেশন বন্ধ করা হলো।</b>\n(অনুমতি পাওয়া ইউজাররা পেতে থাকবে।) আবার চালু করতে /start লিখুন।");
   } else if (text.startsWith("/users")) {
-    const owner = OWNER;
-    if (chat !== owner) return send(env, chat, "🔒 এই কমান্ড শুধু bot-এর মালিকের জন্য।");
-    const subs = await getSubs(env);
-    const joined = JSON.parse((await env.KV.get("joined")) || "{}");
-    const now = Math.floor(Date.now() / 1000);
-    const inDays = (d) => Object.entries(joined).filter(([c, t]) => subs.includes(c) && now - t < d * 86400).length;
-    await send(env, chat, ["👥 <b>Bot ইউজার রিপোর্ট</b>", LINE,
-      `🔔 এখন নোটিফিকেশন পাচ্ছে: <b>${BN(subs.length)} জন</b>`,
-      `🆕 গত ২৪ ঘণ্টায় নতুন: ${BN(inDays(1))} জন`, `📅 গত ৭ দিনে নতুন: ${BN(inDays(7))} জন`, LINE,
-      "ℹ️ যারা bot ব্লক করেছে, তারা নিজে থেকেই তালিকা থেকে বাদ যায়।",
-      "ℹ️ নতুন যোগ দেওয়ার হিসাব রাখা শুরু হয়েছে এই আপডেট থেকে।"].join("\n"));
+    const [t, mk] = await usersReport(env);
+    await send(env, chat, t, mk);
+  } else if (text.startsWith("/add") || text.startsWith("/remove")) {
+    const id = (text.split(/\s+/)[1] || "").trim();
+    if (!/^-?\d+$/.test(id)) return send(env, chat, "আইডি দিন, যেমন: <code>/add 123456789</code>");
+    await ownerAccess(env, text.startsWith("/add") ? "ok" : "rm", id);
   } else if (text.startsWith("/history")) {
     await reply(env, chat, "history");
   } else if (text.startsWith("/status") || text === "status") {
     await reply(env, chat, "status");
   } else {
-    await send(env, chat, "🤖 আমি এই কমান্ডগুলো বুঝি:\n\n/status — এখনকার অবস্থা\n/history — আগের রেকর্ড\n/start — নোটিফিকেশন চালু\n/stop — নোটিফিকেশন বন্ধ");
+    await send(env, chat, "🤖 কমান্ড:\n\n/status — এখনকার অবস্থা\n/history — আগের রেকর্ড\n/users — কারা অ্যাক্সেস পেয়েছে\n/add আইডি — কাউকে অনুমতি দিন\n/remove আইডি — অনুমতি সরান\n/start, /stop — আপনার নোটিফিকেশন চালু/বন্ধ");
   }
 }
 
 async function upgradeWebhook(env) {
-  if (await env.KV.get("hook_v2")) return;
+  if (await env.KV.get("hook_v3")) return;
   const info = await tg(env, "getWebhookInfo", {});
   const secret = await env.KV.get("hook_secret");
   if (info.ok && info.result.url && secret) {
     await tg(env, "setWebhook", { url: info.result.url, secret_token: secret, allowed_updates: ["message", "callback_query"] });
     await tg(env, "setMyCommands", { commands: [
+      { command: "start", description: "🔔 নোটিফিকেশন চালু / অনুমতি চান" },
+      { command: "stop", description: "🔕 নোটিফিকেশন বন্ধ" } ] });
+    await tg(env, "setMyCommands", { scope: { type: "chat", chat_id: Number(OWNER) }, commands: [
       { command: "status", description: "📊 এখনকার অবস্থা" },
       { command: "history", description: "📜 আগে কখন কতক্ষণ চালু ছিল" },
+      { command: "users", description: "👥 কারা অ্যাক্সেস পেয়েছে" },
       { command: "start", description: "🔔 নোটিফিকেশন চালু" },
       { command: "stop", description: "🔕 নোটিফিকেশন বন্ধ" } ] });
-    await env.KV.put("hook_v2", "1");
+    await env.KV.put("hook_v3", "1");
   }
 }
 
@@ -414,7 +484,7 @@ export default {
       if (secret && url.searchParams.get("key") !== secret) return new Response("forbidden", { status: 403 });
       if (!secret) { secret = crypto.randomUUID().replace(/-/g, ""); await env.KV.put("hook_secret", secret); }
       const hook = await tg(env, "setWebhook", { url: `${url.origin}/tg`, secret_token: secret, allowed_updates: ["message", "callback_query"] });
-      await env.KV.delete("hook_v2");
+      await env.KV.delete("hook_v3");
       await upgradeWebhook(env);
       const ghTest = await dispatch(env);
       return Response.json({ telegram_webhook: hook.ok ? "OK" : hook, github_dispatch: ghTest === 204 ? "OK" : `HTTP ${ghTest}` });
