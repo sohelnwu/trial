@@ -2,7 +2,7 @@
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
       "status": "inactive",
-      "checked": 1797902673,
+      "checked": 1797902785,
       "active_since": null,
       "history": [
         {
@@ -106,11 +106,11 @@
           "end": 1797871347
         }
       ],
-      "checks": 3843,
+      "checks": 3844,
       "details": {
         "block": "paused",
         "people": "200,000",
-        "latest": "cuterabbit24 → Walmart",
+        "latest": "smartlion192 → Walmart",
         "gifts": [],
         "rating": "4.6★ (30K+ রিভিউ)"
       },
