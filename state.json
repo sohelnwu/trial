@@ -1,8 +1,8 @@
 {
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
-      "status": "unknown",
-      "checked": 1797946225,
+      "status": "inactive",
+      "checked": 1797946343,
       "active_since": null,
       "history": [
         {
@@ -106,12 +106,12 @@
           "end": 1797871347
         }
       ],
-      "checks": 4206,
+      "checks": 4207,
       "details": {
+        "block": "paused",
+        "people": "200,000",
+        "latest": "rosellephill → Walmart",
         "gifts": [],
-        "people": null,
-        "sender": null,
-        "latest": null,
         "rating": "4.6★ (30K+ রিভিউ)"
       },
       "inactive_since": 1797871347
