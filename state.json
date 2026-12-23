@@ -2,7 +2,7 @@
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
       "status": "inactive",
-      "checked": 1797988827,
+      "checked": 1797988945,
       "active_since": null,
       "history": [
         {
@@ -110,11 +110,11 @@
           "end": 1797986425
         }
       ],
-      "checks": 4564,
+      "checks": 4565,
       "details": {
-        "block": "sold_out",
+        "block": "paused",
         "people": "200,000",
-        "latest": "beautifulcat → Walmart",
+        "latest": "devontekings → Walmart",
         "gifts": [],
         "rating": "4.6★ (30K+ রিভিউ)"
       },
