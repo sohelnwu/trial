@@ -335,24 +335,149 @@ async function usersReport(env) {
   return [L.join("\n"), rows.length ? { inline_keyboard: rows } : undefined];
 }
 
+// ---------- messaging: owner <-> everyone who ever pressed Start ----------
+// KV "audience": { chatId: { name, username, off (pressed /stop), blocked (blocked the bot), banned (by owner) } }
+// Reply targets live in the message buttons (re:<id>), so relaying needs no KV writes.
+const BATCH = 35; // free plan allows 50 outgoing requests per run
+async function getAudience(env) { return JSON.parse((await env.KV.get("audience")) || "{}"); }
+async function setAudience(env, a) { await env.KV.put("audience", JSON.stringify(a)); }
+const reachable = (a) => Object.keys(a).filter((id) => id !== OWNER && !a[id].off && !a[id].blocked && !a[id].banned).sort((x, y) => x - y);
+const fullName = (u) => [u?.first_name, u?.last_name].filter(Boolean).join(" ");
+
+// Remember the sender; writes only when something changed. Returns their record.
+async function remember(env, msg, off) {
+  const id = String(msg.chat.id), a = await getAudience(env), old = a[id];
+  const rec = { ...(old || {}), name: fullName(msg.from), username: msg.from?.username || "" };
+  delete rec.blocked; // they can write to us, so the bot is not blocked
+  if (off === true) rec.off = true;
+  if (off === false) delete rec.off;
+  if (JSON.stringify(rec) !== JSON.stringify(old)) { a[id] = rec; await setAudience(env, a); }
+  return rec;
+}
+async function copyTo(env, to, from, messageId, markup) {
+  const body = { chat_id: to, from_chat_id: from, message_id: messageId };
+  if (markup) body.reply_markup = markup;
+  let r = await tg(env, "copyMessage", body);
+  const wait = r.parameters?.retry_after;
+  if (!r.ok && r.error_code === 429 && wait <= 5) {
+    await new Promise((res) => setTimeout(res, wait * 1000));
+    r = await tg(env, "copyMessage", body);
+  }
+  return r;
+}
+async function ack(env, msg, text) { // 👍 on the message, or a short text if reactions fail
+  const r = await tg(env, "setMessageReaction", { chat_id: msg.chat.id, message_id: msg.message_id, reaction: [{ type: "emoji", emoji: "👍" }] });
+  if (!r.ok) await send(env, String(msg.chat.id), text);
+}
+async function relayToOwner(env, msg, rec) {
+  const id = String(msg.chat.id);
+  const re = { text: "↩️ উত্তর দিন", callback_data: `re:${id}` };
+  const markup = { inline_keyboard: [[re, { text: "🚫 ব্লক", callback_data: `ban:${id}` }]] };
+  const head = `💬 <b>${who(rec)}</b>`;
+  let r;
+  if (msg.text && msg.text.length < 3000) r = await send(env, OWNER, `${head}\n\n${esc(msg.text)}`, markup);
+  else {
+    await send(env, OWNER, `${head} পাঠিয়েছে 👇`, { inline_keyboard: [[re]] });
+    r = await copyTo(env, OWNER, id, msg.message_id, markup);
+  }
+  if (r.ok) return ack(env, msg, "✅ আপনার মেসেজ পৌঁছেছে।");
+  return send(env, id, "⚠️ এই মেসেজটা পাঠানো গেল না। লেখা বা ছবি আকারে আবার পাঠান।");
+}
+// Whom is the owner replying to? (button on the relayed message, or our "write your reply" prompt)
+function replyTarget(msg) {
+  const r = msg.reply_to_message;
+  if (!r?.from?.is_bot) return null;
+  for (const b of (r.reply_markup?.inline_keyboard || []).flat()) {
+    const m = /^re:(\d+)$/.exec(b.callback_data || "");
+    if (m) return m[1];
+  }
+  return /^✍️ 🆔 (\d+)/.exec(r.text || "")?.[1] || null;
+}
+async function replyToUser(env, id, msg) {
+  const r = await copyTo(env, id, OWNER, msg.message_id);
+  if (r.ok) return ack(env, msg, "✅ পাঠানো হয়েছে।");
+  return send(env, OWNER, r.error_code === 403 ? "❌ যায়নি — এই ইউজার bot ব্লক করে রেখেছে।" : `❌ পাঠানো গেল না: ${esc(r.description)}`);
+}
+async function askBroadcast(env, msg) {
+  const n = reachable(await getAudience(env)).length;
+  return tg(env, "sendMessage", { chat_id: OWNER, parse_mode: "HTML",
+    reply_parameters: { message_id: msg.message_id, allow_sending_without_reply: true },
+    text: `📢 উপরের মেসেজটা <b>${BN(n)} জনকে</b> পাঠাব?`,
+    reply_markup: { inline_keyboard: [[{ text: "✅ সবাইকে পাঠান", callback_data: `bc:${msg.message_id}:0` }, { text: "❌ বাতিল", callback_data: "bcx" }]] } });
+}
+async function runBroadcast(env, q, messageId, after) {
+  const edit = (text, markup) => tg(env, "editMessageText", { chat_id: OWNER, message_id: q.message.message_id, text, parse_mode: "HTML",
+    reply_markup: markup || { inline_keyboard: [] } });
+  // Editing to the same text fails, so a double tap cannot send twice.
+  const lock = await edit(`⏳ পাঠানো হচ্ছে…${after ? " (পরের অংশ)" : ""}`);
+  if (!lock.ok) return;
+  const all = reachable(await getAudience(env)).filter((id) => Number(id) > after);
+  const batch = all.slice(0, BATCH), gone = [];
+  let ok = 0, fail = 0, why = "";
+  for (const id of batch) {
+    const r = await copyTo(env, id, OWNER, messageId).catch((e) => ({ ok: false, description: "network" }));
+    if (r.ok) ok++;
+    else if (r.error_code === 403) gone.push(id);
+    else { fail++; why = r.description || ""; }
+  }
+  if (gone.length) {
+    const a = await getAudience(env); // fresh copy: someone may have joined meanwhile
+    for (const id of gone) if (a[id]) a[id].blocked = true;
+    await setAudience(env, a);
+  }
+  const left = all.length - batch.length;
+  const L = [`📢 <b>পাঠানো শেষ${left ? " (এই অংশ)" : ""}</b>`, LINE, `✅ পেয়েছে: <b>${BN(ok)} জন</b>`];
+  if (gone.length) L.push(`🚫 bot ব্লক করে রেখেছে: ${BN(gone.length)} জন`);
+  if (fail) L.push(`⚠️ যায়নি: ${BN(fail)} জন (${esc(why)})`);
+  if (left) L.push("", `👥 আরও ${BN(left)} জন বাকি — নিচের বাটনে চাপুন`);
+  await edit(L.join("\n"), left ? { inline_keyboard: [[{ text: "▶️ বাকিদের পাঠান", callback_data: `bc:${messageId}:${batch[batch.length - 1]}` }]] } : undefined);
+}
+async function setBan(env, id, on) {
+  const a = await getAudience(env);
+  a[id] = { ...(a[id] || {}) };
+  if (on) a[id].banned = true; else delete a[id].banned;
+  await setAudience(env, a);
+  return send(env, OWNER, on ? `🚫 <b>${who(a[id])}</b> ব্লক করা হলো। তার মেসেজ আর আসবে না।` : `✅ <b>${who(a[id])}</b> আনব্লক করা হলো।`,
+    on ? { inline_keyboard: [[{ text: "↩️ আনব্লক", callback_data: `unban:${id}` }]] } : undefined);
+}
+// Owner's messaging buttons. Returns true when handled.
+async function messagingButton(env, q) {
+  const m = /^(re|ban|unban|bc):(\d+)(?::(\d+))?$/.exec(q.data || "");
+  if (!m && q.data !== "bcx") return false;
+  await tg(env, "answerCallbackQuery", { callback_query_id: q.id });
+  if (!m) await tg(env, "editMessageText", { chat_id: OWNER, message_id: q.message.message_id, text: "❌ বাতিল — কাউকে পাঠানো হয়নি।" });
+  else if (m[1] === "re") {
+    const u = (await getAudience(env))[m[2]] || {};
+    await tg(env, "sendMessage", { chat_id: OWNER, parse_mode: "HTML", text: `✍️ 🆔 ${m[2]} — <b>${who(u)}</b>-কে উত্তর লিখুন (লেখা, ছবি, ভিডিও সব চলবে)`, reply_markup: { force_reply: true } });
+  } else if (m[1] === "bc") await runBroadcast(env, q, Number(m[2]), Number(m[3] || 0));
+  else await setBan(env, m[2], m[1] === "ban");
+  return true;
+}
+
 async function handleGuest(env, msg) {
   const id = String(msg.chat.id);
   const text = (msg.text || "").trim().toLowerCase();
+  const stop = text.startsWith("/stop"), start = text.startsWith("/start");
+  const rec = await remember(env, msg, stop ? true : start ? false : undefined);
+  if (rec.banned) return;
+  if (!text.startsWith("/")) return relayToOwner(env, msg, rec);
+
   const uname = cleanName(msg.from?.username);
   const allow = await getAllow(env), members = await getMembers(env);
   if (!uname || !allow[uname]) {
     if (members[id]) { delete members[id]; await setMembers(env, members); } // username changed or removed
-    return send(env, id, "🔒 এটি একটি প্রাইভেট bot। এখানে প্রবেশের অনুমতি নেই।");
+    if (stop) return send(env, id, "🔕 আপনাকে আর মেসেজ পাঠানো হবে না। আবার চালু করতে /start লিখুন।");
+    return send(env, id, "🔒 এটি একটি প্রাইভেট bot, তাই অফারের নোটিফিকেশন শুধু অনুমতিপ্রাপ্তরা পান।\n\n💬 কিছু বলার থাকলে এখানেই লিখুন বা ছবি পাঠান, bot-এর মালিকের কাছে পৌঁছে যাবে।");
   }
   const isNew = !members[id];
   members[id] = { ...(members[id] || {}), username: uname, name: [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(" ") };
-  if (text.startsWith("/stop")) {
+  if (stop) {
     members[id].muted = true; await setMembers(env, members);
     return send(env, id, "🔕 নোটিফিকেশন বন্ধ। আবার চালু করতে /start লিখুন।");
   }
   delete members[id].muted; await setMembers(env, members);
   if (isNew) await send(env, OWNER, `🔗 @${esc(uname)} bot চালু করেছে — এখন থেকে নোটিফিকেশন পাবে।`);
-  return send(env, id, "✅ <b>আপনি অনুমতিপ্রাপ্ত।</b>\n\nAHEALTH গিফট অফার চালু হলেই এখানে নোটিফিকেশন পাবেন। 🎁\n\n/stop — নোটিফিকেশন বন্ধ");
+  return send(env, id, "✅ <b>আপনি অনুমতিপ্রাপ্ত।</b>\n\nAHEALTH গিফট অফার চালু হলেই এখানে নোটিফিকেশন পাবেন। 🎁\n💬 কিছু বলার থাকলে এখানেই লিখুন, bot-এর মালিক পেয়ে যাবেন।\n\n/stop — নোটিফিকেশন বন্ধ");
 }
 
 async function handleUpdate(env, upd) {
@@ -369,6 +494,7 @@ async function handleUpdate(env, upd) {
       await env.KV.put("await_add", "1", { expirationTtl: 600 });
       return send(env, OWNER, "✍️ যাকে যোগ করবেন তার ইউজারনেম পাঠান (যেমন <code>@rahim99</code>)");
     }
+    if (await messagingButton(env, q)) return;
     const m = /^rmu:([a-z0-9_]+)$/.exec(q.data || "");
     if (m) { await tg(env, "answerCallbackQuery", { callback_query_id: q.id, text: "হয়ে গেছে ✅" }); return removeUser(env, m[1], q); }
     await tg(env, "answerCallbackQuery", { callback_query_id: q.id, text: "এক সেকেন্ড…" });
@@ -379,11 +505,19 @@ async function handleUpdate(env, upd) {
   const chat = String(msg.chat.id);
   const raw = (msg.text || "").trim();
   const text = raw.toLowerCase();
+  const target = text.startsWith("/") ? null : replyTarget(msg);
+  if (target) return replyToUser(env, target, msg);
   if (!text.startsWith("/") && (await env.KV.get("await_add"))) {
     await env.KV.delete("await_add");
     return addUser(env, raw);
   }
-  if (text.startsWith("/adduser")) {
+  if (text.startsWith("/broadcast")) {
+    await env.KV.delete("await_add");
+    const a = await getAudience(env), ids = Object.keys(a).filter((i) => i !== OWNER), n = (k) => ids.filter((i) => a[i][k]).length;
+    await send(env, chat, ["📢 <b>সবাইকে মেসেজ</b>", LINE, `👥 মোট ইউজার: ${BN(ids.length)} জন`, `✅ মেসেজ পাবে: <b>${BN(reachable(a).length)} জন</b>`,
+      `🔕 নিজে বন্ধ করেছে: ${BN(n("off"))} · 🚫 bot ব্লক করেছে: ${BN(n("blocked"))} · আপনি ব্লক করেছেন: ${BN(n("banned"))}`, LINE,
+      "✍️ এখন যা পাঠাতে চান এখানে পাঠান — লেখা, ছবি, ভিডিও, ফাইল। পাঠানোর আগে আমি একবার নিশ্চিত করে নেব।"].join("\n"));
+  } else if (text.startsWith("/adduser")) {
     const arg = raw.split(/\s+/)[1];
     if (arg) return addUser(env, arg);
     await env.KV.put("await_add", "1", { expirationTtl: 600 });
@@ -408,13 +542,15 @@ async function handleUpdate(env, upd) {
     await reply(env, chat, "history");
   } else if (text.startsWith("/status") || text === "status") {
     await reply(env, chat, "status");
+  } else if (!text.startsWith("/")) {
+    await askBroadcast(env, msg);
   } else {
-    await send(env, chat, "🤖 কমান্ড:\n\n/status — এখনকার অবস্থা\n/history — আগের রেকর্ড\n/adduser @নাম — ইউজার যোগ করুন\n/deluser @নাম — ইউজার সরান\n/users — যোগ করা ইউজারদের তালিকা\n/start, /stop — আপনার নোটিফিকেশন চালু/বন্ধ");
+    await send(env, chat, "🤖 কমান্ড:\n\n/broadcast — সবাইকে মেসেজ পাঠান\n/status — এখনকার অবস্থা\n/history — আগের রেকর্ড\n/adduser @নাম — ইউজার যোগ করুন\n/deluser @নাম — ইউজার সরান\n/users — যোগ করা ইউজারদের তালিকা\n/start, /stop — আপনার নোটিফিকেশন চালু/বন্ধ");
   }
 }
 
 async function upgradeWebhook(env) {
-  if (await env.KV.get("hook_v4")) return;
+  if (await env.KV.get("hook_v5")) return;
   const info = await tg(env, "getWebhookInfo", {});
   const secret = await env.KV.get("hook_secret");
   if (info.ok && info.result.url && secret) {
@@ -425,11 +561,12 @@ async function upgradeWebhook(env) {
     await tg(env, "setMyCommands", { scope: { type: "chat", chat_id: Number(OWNER) }, commands: [
       { command: "status", description: "📊 এখনকার অবস্থা" },
       { command: "history", description: "📜 আগে কখন কতক্ষণ চালু ছিল" },
+      { command: "broadcast", description: "📢 সবাইকে মেসেজ" },
       { command: "adduser", description: "➕ ইউজার যোগ করুন" },
       { command: "users", description: "👥 যোগ করা ইউজার" },
       { command: "start", description: "🔔 নোটিফিকেশন চালু" },
       { command: "stop", description: "🔕 নোটিফিকেশন বন্ধ" } ] });
-    await env.KV.put("hook_v4", "1");
+    await env.KV.put("hook_v5", "1");
   }
 }
 
@@ -500,7 +637,7 @@ export default {
       if (secret && url.searchParams.get("key") !== secret) return new Response("forbidden", { status: 403 });
       if (!secret) { secret = crypto.randomUUID().replace(/-/g, ""); await env.KV.put("hook_secret", secret); }
       const hook = await tg(env, "setWebhook", { url: `${url.origin}/tg`, secret_token: secret, allowed_updates: ["message", "callback_query"] });
-      await env.KV.delete("hook_v4");
+      await env.KV.delete("hook_v5");
       await upgradeWebhook(env);
       const ghTest = await dispatch(env);
       return Response.json({ telegram_webhook: hook.ok ? "OK" : hook, github_dispatch: ghTest === 204 ? "OK" : `HTTP ${ghTest}` });
