@@ -1,9 +1,9 @@
 {
-  "last_check_bd": "২৩ ডিসেম্বর, রাত ১০:৩৬",
+  "last_check_bd": "২৩ ডিসেম্বর, রাত ১০:৩৮",
   "results": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
       "status": "inactive",
-      "text": "This event has ended."
+      "text": "API: start.block='paused', socialProof=200000"
     }
   }
 }
