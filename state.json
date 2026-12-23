@@ -2,7 +2,7 @@
   "pages": {
     "https://webview.ahealth.app/gift-unwrap/gift/6b1d3c58c736dd1333b20716": {
       "status": "inactive",
-      "checked": 1797993623,
+      "checked": 1797993746,
       "active_since": null,
       "history": [
         {
@@ -110,11 +110,11 @@
           "end": 1797986425
         }
       ],
-      "checks": 4604,
+      "checks": 4605,
       "details": {
         "block": "paused",
         "people": "200,000",
-        "latest": "356myp → Walmart",
+        "latest": "stylishgiraf → Walmart",
         "gifts": [],
         "rating": "4.6★ (30K+ রিভিউ)"
       },
