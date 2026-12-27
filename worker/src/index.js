@@ -623,8 +623,13 @@ async function tick(env, scheduledTime) {
   if (strip(next) !== strip(last) || minute % 10 === 0) await env.KV.put("last", JSON.stringify(next));
 }
 
+// OFF SWITCH: true = the bot does nothing (no replies, checks, alerts or alarms).
+// To turn it on: set false, restore crons in wrangler.toml and the triggers in watch.yml, then deploy.
+const BOT_OFF = true;
+
 export default {
   async fetch(req, env, ctx) {
+    if (BOT_OFF) return new Response("AHEALTH Gift Watcher OFF"); // 200, so Telegram does not queue retries
     const url = new URL(req.url);
     if (url.pathname === "/tg" && req.method === "POST") {
       const secret = await env.KV.get("hook_secret");
@@ -645,6 +650,7 @@ export default {
     return new Response("AHEALTH Gift Watcher চলছে ✅");
   },
   async scheduled(event, env, ctx) {
+    if (BOT_OFF) return;
     ctx.waitUntil(tick(env, event.scheduledTime));
   },
 };

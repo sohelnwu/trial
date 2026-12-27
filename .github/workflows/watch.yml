@@ -1,12 +1,13 @@
 name: AHEALTH Gift Watcher
 
 on:
-  schedule:
-    - cron: "3-58/5 * * * *"
+  # OFF: automatic triggers disabled. Uncomment to turn the watcher on again.
+  # schedule:
+  #   - cron: "3-58/5 * * * *"
+  # push:
+  #   branches: [main]
+  #   paths: ["watch.py", "config.json", ".github/workflows/watch.yml"]
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["watch.py", "config.json", ".github/workflows/watch.yml"]
 
 permissions:
   contents: write
